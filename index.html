@@ -2,18 +2,17 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SULTAN TAXI 1022</title>
 <style>
-body{font-family:Arial,sans-serif;margin:0;background:#f2f2f2;}
-header{background:#000;color:#fff;padding:12px;text-align:center;}
-.panel{background:#fff;margin:10px;padding:10px;border-radius:8px;}
-button{padding:10px;width:100%;margin-top:6px;cursor:pointer;}
-input,textarea,select{width:100%;padding:8px;margin-top:6px;}
-#map{height:260px;margin-top:10px;}
-.admin{background:#111;color:#0f0;}
-small{color:#666;}
-.historyCard{background:#eee;padding:6px;margin:6px 0;border-radius:4px;}
+body{font-family:Arial,sans-serif;margin:0;padding:0;background:#f2f2f2}
+header{background:#000;color:#fff;padding:12px;text-align:center}
+.panel{background:#fff;margin:10px;padding:10px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.2)}
+button{padding:10px;margin-top:6px;width:100%;cursor:pointer}
+input,textarea,select{width:100%;padding:8px;margin-top:6px;border-radius:4px;border:1px solid #ccc}
+#map{height:300px;margin:10px 0;border-radius:8px}
+.admin{background:#111;color:#0f0}
+.hidden{display:none}
 </style>
 </head>
 <body>
@@ -23,31 +22,25 @@ small{color:#666;}
 <p>Minimal narx: 5 000 so‘m | 1 km = 1 500 so‘m</p>
 </header>
 
-<!-- LOGIN/REGISTRATION -->
-<div class="panel" id="loginPanel">
-<h3>🔑 Kirish / Registratsiya</h3>
-<select id="userType">
-<option value="client">👤 Yo‘lovchi</option>
-<option value="driver">🚕 Haydovchi</option>
-<option value="admin">🛠 Admin</option>
+<!-- LOGIN PANEL -->
+<div id="loginPanel" class="panel">
+<h3>🔑 Kirish</h3>
+<select id="loginType">
+<option value="client">Kilent</option>
+<option value="driver">Taksist</option>
+<option value="admin">Admin</option>
+<option value="superadmin">Glavniy Admin</option>
 </select>
-<input id="name" placeholder="Ism / Full Name">
-<input id="phone" placeholder="Telefon raqam" />
-<div id="driverFields" style="display:none;">
-<input id="carModel" placeholder="Mashina markasi">
-<input id="carColor" placeholder="Mashina rangi">
-<input id="carNumber" placeholder="Mashina raqami">
-<input id="carPassport" placeholder="Tex pasport raqami">
-</div>
-<input type="password" id="adminPass" placeholder="Admin parol" style="display:none;">
-<button onclick="login()">Kirish / Registratsiya</button>
+<input id="loginPhone" placeholder="Telefon raqamingiz">
+<input id="loginPass" type="password" placeholder="Parol">
+<input id="loginPassport" placeholder="Pasport seriyasi (faqat admin)">
+<button onclick="login()">Kirish</button>
+<p id="loginMsg"></p>
 </div>
 
 <!-- CLIENT PANEL -->
-<div class="panel" id="clientPanel" style="display:none;">
-<h3>📍 Zakaz berish</h3>
-<input id="from" placeholder="Boshlanish manzili (A)">
-<input id="to" placeholder="Yetkazish manzili (B)">
+<div id="clientPanel" class="panel hidden">
+<h3>📍 Buyurtma berish</h3>
 <select id="service">
 <option value="taxi_e">🚕 Iqtisodiy taksi</option>
 <option value="taxi_c">🚖 Qulay taksi</option>
@@ -57,277 +50,216 @@ small{color:#666;}
 <option value="cargo_m">🚛 O‘rtacha yuk mashinasi</option>
 <option value="cargo_l">🚜 Katta yuk mashinasi</option>
 </select>
-<button onclick="createOrder()">💰 Zakaz berish</button>
-<p id="clientCurrentOrder"></p>
+<input id="from" placeholder="Boshlanish manzili (A nuqta)">
+<input id="to" placeholder="Yetkazish manzili (B nuqta)">
+<textarea id="note" placeholder="Izoh / yuk tavsifi"></textarea>
+<button onclick="hisoblaNarx()">💰 Masofa va narxni hisoblash</button>
+<p id="price"></p>
+<button onclick="buyurtmaBer()">🚖 Buyurtma berish</button>
+<p>Bonus hisobingiz: <span id="clientBonus">0</span> so'm</p>
+<button onclick="useClientBonus()">Bonusni ishlatish</button>
+<div id="clientOrders"></div>
 </div>
 
 <!-- DRIVER PANEL -->
-<div class="panel" id="driverPanel" style="display:none;">
-<h3>🚖 Zakazlarni qabul qilish</h3>
-<p>Status: <span id="driverStatus"></span></p>
+<div id="driverPanel" class="panel hidden">
+<h3>🚖 Zakaz qabul qilish</h3>
+<p>Balans: <span id="driverBalance">0</span> so‘m</p>
+<p>Block holati: <span id="driverBlocked">Yo'q</span></p>
+<button onclick="showAvailableOrders()">🟢 Zakazlarni ko‘rish</button>
 <div id="driverOrders"></div>
-<p id="driverCurrentOrder"></p>
+<p>Pending bonus: <span id="pendingBonus">0</span></p>
+<input id="bonusCodeInput" placeholder="SMS kodni kiriting">
+<button onclick="redeemDriverBonus()">Bonusni yechish</button>
 </div>
 
 <!-- ADMIN PANEL -->
-<div class="panel admin" id="adminPanel" style="display:none;">
+<div id="adminPanel" class="panel hidden">
 <h3>🛠 Admin paneli</h3>
-<div>
-<h4>Yangi zakazlar</h4>
-<div id="adminOrders"></div>
-<h4>Taksist arizalari</h4>
-<div id="driverApplications"></div>
-<h4>Zakaz tarixi</h4>
-<div id="historyBox"></div>
+<p>Balansni to‘ldirish va block/unblock</p>
+<select id="adminDriverSelect"></select>
+<input id="adminBalanceInput" placeholder="To‘ldiriladigan summa">
+<button onclick="adminRefillBalance()">To‘ldirish</button>
+<button onclick="blockDriver()">Block</button>
+<button onclick="unblockDriver()">Unblock</button>
+<div id="adminDriverList"></div>
 </div>
+
+<!-- SUPERADMIN PANEL -->
+<div id="superAdminPanel" class="panel hidden">
+<h3>👑 Glavniy Admin paneli</h3>
+<p>Adminlar va barcha foydalanuvchilar ustidan nazorat</p>
+<div id="superAdminInfo"></div>
 </div>
+
+<!-- GOOGLE MAPS -->
+<div id="map"></div>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&callback=initMap" async defer></script>
 
 <script>
-// =====================
-// GLOBAL DATA
-// =====================
-let users={clients:[],drivers:[],admins:[{name:"Admin",pass:"1234"}]};
-let orders=[];
-let orderHistory=[];
-let driverApplications=[];
-let currentUser=null;
+// DATA
+let clients = [];
+let drivers = [];
+let orders = [];
+let admins = [{login:"Admin1998",pass:"19980118",passport:"AA0000"}];
+let superAdmins = [{login:"Sulton",pass:"1998Sulton0118",passport:"AA1998SULTON"}];
+let loggedUser = null;
+let kmPrice = 1500;
 
-// =====================
-// LOGIN / REGISTRATION
-// =====================
-document.getElementById('userType').addEventListener('change',()=>{
-  let t=document.getElementById('userType').value;
-  document.getElementById('driverFields').style.display=t==='driver'?'block':'none';
-  document.getElementById('adminPass').style.display=t==='admin'?'block':'none';
-});
+// MAP INIT
+let map;
+function initMap(){
+ map = new google.maps.Map(document.getElementById("map"),{center:{lat:40.5,lng:64.5},zoom:10});
+}
 
+// LOGIN
 function login(){
-  let type=document.getElementById('userType').value;
-  let name=document.getElementById('name').value;
-  let phone=document.getElementById('phone').value;
-  if(!name||!phone){alert("Ism va telefonni kiriting");return;}
-  
-  if(type==='client'){
-    // SMS simulyatsiyasi
-    let code=Math.floor(100000+Math.random()*900000);
-    alert("Sizga SMS kodi yuborildi: "+code);
-    let input=prompt("SMS kodni kiriting:");
-    if(input!=code){alert("Kod xato");return;}
-    
-    let client=users.clients.find(c=>c.phone===phone);
-    if(!client){client={name:name,phone:phone};users.clients.push(client);}
-    currentUser={type:'client',data:client};
-    document.getElementById('loginPanel').style.display='none';
-    document.getElementById('clientPanel').style.display='block';
-    renderClient();
-  }
-  else if(type==='driver'){
-    let model=document.getElementById('carModel').value;
-    let color=document.getElementById('carColor').value;
-    let number=document.getElementById('carNumber').value;
-    let passport=document.getElementById('carPassport').value;
-    if(!model||!color||!number||!passport){alert("Hammasini kiriting");return;}
-    let driver={name:name,phone:phone,model:model,color:color,number:number,passport:passport,status:'pending'};
-    driverApplications.push(driver);
-    alert("Arizangiz admin tasdigiga yuborildi, tasdiqlangandan keyin appga kira olasiz");
-  }
-  else if(type==='admin'){
-    let pass=document.getElementById('adminPass').value;
-    let admin=users.admins.find(a=>a.name==='Admin'&&a.pass===pass);
-    if(admin){
-      currentUser={type:'admin',data:admin};
-      document.getElementById('loginPanel').style.display='none';
-      document.getElementById('adminPanel').style.display='block';
-      renderAdminOrders();
-      renderDriverApplications();
-      renderHistory();
-    }else alert("Noto‘g‘ri parol");
-  }
-}
+    let type = document.getElementById("loginType").value;
+    let phone = document.getElementById("loginPhone").value;
+    let pass = document.getElementById("loginPass").value;
+    let passport = document.getElementById("loginPassport").value;
+    let msg = document.getElementById("loginMsg");
 
-// =====================
-// CREATE ORDER (CLIENT)
-// =====================
-function createOrder(){
-  let from=document.getElementById('from').value;
-  let to=document.getElementById('to').value;
-  let service=document.getElementById('service').value;
-  if(!from||!to){alert("Manzilni kiriting");return;}
-  let order={id:orders.length+1,clientName:currentUser.data.name,clientPhone:currentUser.data.phone,
-             from:from,to:to,service:service,driverName:null,driverPhone:null,status:'yangi',zoneAssigned:false,
-             timestamp:new Date()};
-  orders.push(order);
-  alert("Zakaz yaratildi, yaqin haydovchiga tarqatiladi");
-  renderClient();
-  distributeOrders();
-  if(currentUser.type==='admin') renderAdminOrders();
-}
-
-// =====================
-// AUTO DISTRIBUTE ORDER
-// =====================
-function distributeOrders(){
-  orders.forEach(order=>{
-    if(order.status==='yangi'&&!order.zoneAssigned){
-      let availableDrivers=users.drivers.filter(d=>d.status==='available');
-      if(availableDrivers.length>0){
-        let driver=availableDrivers[Math.floor(Math.random()*availableDrivers.length)];
-        order.driverName=driver.name;
-        order.driverPhone=driver.phone;
-        order.status='qabul_qilindi';
-        order.zoneAssigned=true;
-        driver.status='busy';
-        addToHistory(order,false);
-        renderDriverOrders();
-        renderClient();
-      }
+    if(type=="client"){
+        let client = clients.find(c=>c.phone==phone);
+        if(!client){client={phone:phone,bonus:0}; clients.push(client);}
+        loggedUser = client;
+        showPanel("client");
+    }else if(type=="driver"){
+        let driver = drivers.find(d=>d.phone==phone);
+        if(!driver){driver={phone:phone,balance:1200,blocked:false,pendingBonus:0}; drivers.push(driver);}
+        loggedUser = driver;
+        showPanel("driver");
+    }else if(type=="admin"){
+        let admin = admins.find(a=>a.login==phone && a.pass==pass);
+        if(!admin){msg.innerText="❌ Noto‘g‘ri login yoki parol"; return;}
+        if(passport && admin.passport!=passport){msg.innerText="❌ Noto‘g‘ri pasport"; return;}
+        loggedUser = admin;
+        showPanel("admin");
+    }else if(type=="superadmin"){
+        let sa = superAdmins.find(s=>s.login==phone && s.pass==pass && s.passport=="AA1998SULTON");
+        if(!sa){msg.innerText="❌ Noto‘g‘ri login, parol yoki pasport"; return;}
+        loggedUser = sa;
+        showPanel("superadmin");
     }
-  });
+    msg.innerText="";
 }
 
-// =====================
-// ADD TO HISTORY
-// =====================
-function addToHistory(order,adminFlag){
-  let hist=Object.assign({},order);
-  hist.assignedByAdmin=adminFlag;
-  hist.timestamp=new Date();
-  orderHistory.push(hist);
-  renderHistory();
+function showPanel(panel){
+    document.getElementById("loginPanel").classList.add("hidden");
+    document.getElementById("clientPanel").classList.add("hidden");
+    document.getElementById("driverPanel").classList.add("hidden");
+    document.getElementById("adminPanel").classList.add("hidden");
+    document.getElementById("superAdminPanel").classList.add("hidden");
+    if(panel=="client") document.getElementById("clientPanel").classList.remove("hidden");
+    if(panel=="driver") document.getElementById("driverPanel").classList.remove("hidden");
+    if(panel=="admin") document.getElementById("adminPanel").classList.remove("hidden");
+    if(panel=="superadmin") document.getElementById("superAdminPanel").classList.remove("hidden");
 }
 
-// =====================
-// CLIENT PANEL
-// =====================
-function renderClient(){
-  let cOrder=orders.find(o=>o.clientPhone===currentUser.data.phone && o.status!=='yakunlandi');
-  if(cOrder){
-    document.getElementById('clientCurrentOrder').innerHTML=
-      `<b>Zakaz ID ${cOrder.id}</b> | ${cOrder.from} → ${cOrder.to} | Xizmat: ${cOrder.service} <br>`+
-      (cOrder.driverName?`🚗 Haydovchi: ${cOrder.driverName} | 📞 ${cOrder.driverPhone}`:'🚖 Haydovchi tayinlanmoqda');
-  }else document.getElementById('clientCurrentOrder').innerHTML='Hozir zakazingiz yo‘q';
+// CLIENT FUNCTIONS
+function hisoblaNarx(){
+    let origin=document.getElementById("from").value;
+    let destination=document.getElementById("to").value;
+    if(!origin||!destination){alert("A va B nuqtalarni kiriting"); return;}
+    // Masofa simulyatsiya qilamiz
+    let km=Math.floor(Math.random()*10+1); 
+    let xizmat = document.getElementById("service").value;
+    let start = 5000;
+    if(xizmat==="taxi_c") start=8000;
+    if(xizmat==="taxi_cp") start=11000;
+    if(xizmat==="courier") start=9000;
+    if(xizmat==="cargo_s") start=20000;
+    if(xizmat==="cargo_m") start=35000;
+    if(xizmat==="cargo_l") start=60000;
+    let jami = Math.round(start + km*kmPrice);
+    document.getElementById("price").innerText="Masofa: "+km+" km | Narx: "+jami+" so‘m";
 }
 
-// =====================
-// DRIVER PANEL
-// =====================
-function renderDriverOrders(){
-  if(!currentUser||currentUser.type!=='driver') return;
-  let driverOrders=orders.filter(o=>o.driverPhone===currentUser.data.phone && o.status==='qabul_qilindi');
-  let html='';
-  driverOrders.forEach((o,index)=>{
-    html+=`<div>
-      <b>Zakaz ID ${o.id}</b> | ${o.from} → ${o.to} | Xizmat: ${o.service} <br>
-      👤 Klient: ${o.clientName}`+
-      (o.driverPhone?` | 📞 ${o.clientPhone}`:'')+
-      ` <button onclick="finishOrder(${orders.indexOf(o)})">✅ Yakunlash</button>
-    </div><hr>`;
-  });
-  document.getElementById('driverOrders').innerHTML=html;
+function buyurtmaBer(){
+    let order={id:Date.now(),service:service.value,from:from.value,to:to.value,note:note.value,client:loggedUser,driver:null,price:parseInt(document.getElementById("price").innerText.replace(/\D/g,'')),completed:false};
+    orders.push(order);
+    alert("✅ Buyurtma qabul qilindi. Eng yaqin mashina yuborilmoqda");
 }
 
-// =====================
-// FINISH ORDER
-// =====================
-function finishOrder(index){
-  let order=orders[index];
-  order.status='yakunlandi';
-  let driver=users.drivers.find(d=>d.phone===order.driverPhone);
-  if(driver) driver.status='available';
-  alert(`Zakaz ID ${order.id} yakunlandi`);
-  addToHistory(order,false);
-  renderDriverOrders();
-  renderClient();
+// DRIVER FUNCTIONS
+function showAvailableOrders(){
+    let html="";
+    orders.filter(o=>!o.driver).forEach(o=>{
+        html+=`<p>Zakaz ID:${o.id} | ${o.from} → ${o.to} | Narx: ${o.price} so‘m <button onclick="takeOrder(${o.id})">Qabul qilish</button></p>`;
+    });
+    document.getElementById("driverOrders").innerHTML=html;
 }
 
-// =====================
-// ADMIN PANEL
-// =====================
-function renderAdminOrders(){
-  let html='';
-  orders.forEach(o=>{
-    if(o.status==='yangi'){
-      html+=`<div>
-      <b>Zakaz ID ${o.id}</b> | ${o.from} → ${o.to} | Xizmat: ${o.service} <br>
-      👤 Klient: ${o.clientName} | 📞 ${o.clientPhone} <br>
-      <select id="driverSelect${o.id}">`+
-      users.drivers.filter(d=>d.status!=='pending').map(d=>`<option value="${d.phone}">${d.name} | ${d.model} ${d.color}</option>`).join('')+
-      `</select>
-      <button onclick="adminAssign(${orders.indexOf(o)})">➡ Admin tayinlash</button>
-      </div><hr>`;
+function takeOrder(id){
+    let order=orders.find(o=>o.id==id);
+    if(!order) return;
+    if(loggedUser.blocked){alert("❌ Siz blockdasiz!"); return;}
+    order.driver=loggedUser;
+    alert(`✅ Zakaz qabul qilindi. Bonusni yechish mumkin`);
+    loggedUser.pendingBonus=order.client.bonus;
+}
+
+// BONUS FUNCTIONS
+function redeemDriverBonus(){
+    let code = document.getElementById("bonusCodeInput").value;
+    if(code==loggedUser.bonusCode){
+        loggedUser.balance += loggedUser.pendingBonus;
+        loggedUser.pendingBonus=0;
+        loggedUser.bonusCode=null;
+        alert(`✅ Bonus balansga qo‘shildi. Yangi balans: ${loggedUser.balance}`);
+        document.getElementById("driverBalance").innerText=loggedUser.balance;
+    } else alert("❌ SMS kodi noto‘g‘ri");
+}
+
+// CLIENT BONUS USE
+function useClientBonus(){
+    if(loggedUser.bonus>0){
+        alert(`✅ ${loggedUser.bonus} so'm bonus ishlatiladi`);
+        loggedUser.bonus=0;
+        document.getElementById("clientBonus").innerText=0;
+    } else alert("❌ Bonus mavjud emas");
+}
+
+// ADMIN FUNCTIONS
+function adminRefillBalance(){
+    let sel = document.getElementById("adminDriverSelect");
+    let driver = drivers.find(d=>d.phone==sel.value);
+    let amount = parseInt(document.getElementById("adminBalanceInput").value);
+    if(driver && amount>0){
+        driver.balance+=amount;
+        if(driver.blocked && driver.balance>=1200) driver.blocked=false;
+        alert(`✅ ${driver.phone} balansiga ${amount} so'm qo‘shildi`);
+        updateAdminDriverList();
     }
-  });
-  document.getElementById('adminOrders').innerHTML=html;
 }
 
-function adminAssign(index){
-  let order=orders[index];
-  let driverPhone=document.getElementById('driverSelect'+order.id).value;
-  let driver=users.drivers.find(d=>d.phone===driverPhone);
-  if(driver&&order.status==='yangi'){
-    order.driverName=driver.name;
-    order.driverPhone=driver.phone;
-    order.status='qabul_qilindi';
-    order.zoneAssigned=true;
-    driver.status='busy';
-    addToHistory(order,true);
-    renderDriverOrders();
-    renderClient();
-    renderAdminOrders();
-    alert(`Zakaz ID ${order.id} Admin tomonidan ${driver.name} ga yuborildi!`);
-  }else alert("Zakaz qabul qilingan yoki haydovchi topilmadi");
+function blockDriver(){
+    let sel = document.getElementById("adminDriverSelect");
+    let driver = drivers.find(d=>d.phone==sel.value);
+    if(driver){driver.blocked=true; alert(`${driver.phone} blocklandi`);}
+    updateAdminDriverList();
+}
+function unblockDriver(){
+    let sel = document.getElementById("adminDriverSelect");
+    let driver = drivers.find(d=>d.phone==sel.value);
+    if(driver){driver.blocked=false; alert(`${driver.phone} blockdan chiqdi`);}
+    updateAdminDriverList();
+}
+function updateAdminDriverList(){
+    let html="";
+    drivers.forEach(d=>{
+        html+=`<p>${d.phone} | Balance: ${d.balance} | Block: ${d.blocked}</p>`;
+    });
+    document.getElementById("adminDriverList").innerHTML=html;
+    // dropdown update
+    let sel = document.getElementById("adminDriverSelect");
+    sel.innerHTML="";
+    drivers.forEach(d=>{sel.innerHTML+=`<option value="${d.phone}">${d.phone}</option>`});
 }
 
-// =====================
-// DRIVER APPLICATIONS
-// =====================
-function renderDriverApplications(){
-  let html='';
-  driverApplications.forEach((d,index)=>{
-    html+=`<div>
-      <b>${d.name}</b> | ${d.phone}<br>
-      ${d.model} ${d.color} | ${d.number} | ${d.passport}<br>
-      <button onclick="approveDriver(${index})">✅ Tasdiqlash</button>
-      <button onclick="rejectDriver(${index})">❌ Rad etish</button>
-    </div><hr>`;
-  });
-  document.getElementById('driverApplications').innerHTML=html;
-}
-
-function approveDriver(index){
-  let d=driverApplications[index];
-  d.status='available';
-  users.drivers.push(d);
-  driverApplications.splice(index,1);
-  alert(`${d.name} tasdiqlandi va appga kira oladi`);
-  renderDriverApplications();
-}
-
-function rejectDriver(index){
-  let d=driverApplications[index];
-  driverApplications.splice(index,1);
-  alert(`${d.name} rad etildi`);
-  renderDriverApplications();
-}
-
-// =====================
-// HISTORY PANEL
-// =====================
-function renderHistory(){
-  let html='';
-  orderHistory.forEach(o=>{
-    html+=`<div class="historyCard">
-      <b>Zakaz ID ${o.id}</b><br>
-      Klient: ${o.clientName} | ${o.clientPhone}<br>
-      Haydovchi: ${o.driverName || '-'} | ${o.driverPhone || '-'}<br>
-      Manzil: ${o.from} → ${o.to}<br>
-      Xizmat: ${o.service}<br>
-      Admin tomonidan: ${o.assignedByAdmin ? 'Ha':'Yo‘q'}<br>
-      Vaqt: ${o.timestamp.toLocaleString()}
-    </div>`;
-  });
-  document.getElementById('historyBox').innerHTML=html;
-}
 </script>
+
 </body>
- </html>
+  </html>
