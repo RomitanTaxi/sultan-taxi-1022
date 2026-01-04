@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SULTAN TAXI 1022</title>
+
+<style>
+body{font-family:Arial;margin:0;background:#f2f2f2}
+header{background:#000;color:#fff;padding:12px;text-align:center}
+.panel{background:#fff;margin:10px;padding:10px;border-radius:8px}
+button{padding:10px;width:100%;margin-top:6px}
+input,textarea,select{width:100%;padding:8px;margin-top:6px}
+#map{height:260px}
+.admin{background:#111;color:#0f0}
+small{color:#666}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>🚖 SULTAN TAXI 1022</h2>
+<p>Minimal narx: 5 000 so‘m | 1 km = 1 500 so‘m</p>
+</header>
+
+<div id="map"></div>
+
+<!-- BUYURTMA -->
+<div class="panel">
+<h3>📍 Buyurtma berish</h3>
+
+<select id="service">
+<option value="taxi_e">🚕 Iqtisodiy taksi</option>
+<option value="taxi_c">🚖 Qulay taksi</option>
+<option value="taxi_cp">🚘 Qulay Plus taksi</option>
+<option value="courier">📦 Kuryer xizmati</option>
+<option value="cargo_s">🚚 Kichik yuk mashinasi</option>
+<option value="cargo_m">🚛 O‘rtacha yuk mashinasi</option>
+<option value="cargo_l">🚜 Katta yuk mashinasi</option>
+</select>
+
+<input id="from" placeholder="Boshlanish manzili (A nuqta)">
+<input id="to" placeholder="Yetkazish manzili (B nuqta)">
+<textarea id="note" placeholder="Izoh / yuk tavsifi"></textarea>
+
+<button onclick="hisoblaNarx()">💰 Masofa va narxni hisoblash</button>
+<p id="price"></p>
+
+<button onclick="buyurtmaBer()">🚖 Buyurtma berish</button>
+<button onclick="bekorQilish()">❌ Buyurtmani bekor qilish</button>
+</div>
+
+<!-- CHAT -->
+<div class="panel">
+<h3>💬 Mijoz ↔ Haydovchi muloqoti</h3>
+<textarea id="chatText" placeholder="Xabar yozing"></textarea>
+<button onclick="chatYubor()">📨 Yuborish</button>
+<div id="chatBox"></div>
+</div>
+
+<!-- SHIKOYAT -->
+<div class="panel">
+<h3>🚨 Shikoyat</h3>
+<select id="complaintType">
+<option>Haydovchi haqida</option>
+<option>Kuryer xizmati haqida</option>
+<option>Yuk tashish xizmati haqida</option>
+<option>Ilova ishlamadi</option>
+</select>
+<textarea id="complaintText" placeholder="Shikoyatingizni yozing"></textarea>
+<button onclick="shikoyatYubor()">📩 Yuborish</button>
+<button onclick="aloqaMarkazi()">📞 Aloqa markazi (1022)</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="panel admin">
+<h3>🛠 Bosh administrator paneli</h3>
+<button onclick="buyurtmalarniKor()">📦 Buyurtmalar</button>
+<button onclick="shikoyatlarniKor()">🚨 Shikoyatlar</button>
+<div id="adminBox"></div>
+</div>
+
+<script>
+let map;
+let directionsService;
+let kmNarx = 1500;
+let buyurtmalar = [];
+let shikoyatlar = [];
+
+function initMap(){
+ map = new google.maps.Map(document.getElementById("map"),{
+  center:{lat:40.5,lng:64.5},
+  zoom:10
+ });
+ directionsService = new google.maps.DirectionsService();
+}
+
+function hisoblaNarx(){
+ let origin = document.getElementById("from").value;
+ let destination = document.getElementById("to").value;
+
+ if(!origin || !destination){
+  alert("A va B nuqtalarni kiriting");
+  return;
+ }
+
+ directionsService.route({
+  origin:origin,
+  destination:destination,
+  travelMode:"DRIVING"
+ }, function(result, status){
+  if(status === "OK"){
+   let km = result.routes[0].legs[0].distance.value / 1000;
+
+   let xizmat = service.value;
+   let boshlangich = 5000;
+
+   if(xizmat==="taxi_c") boshlangich=8000;
+   if(xizmat==="taxi_cp") boshlangich=11000;
+   if(xizmat==="courier") boshlangich=9000;
+   if(xizmat==="cargo_s") boshlangich=20000;
+   if(xizmat==="cargo_m") boshlangich=35000;
+   if(xizmat==="cargo_l") boshlangich=60000;
+
+   let jami = Math.round(boshlangich + km * kmNarx);
+   price.innerText = "Masofa: " + km.toFixed(1) + " km | Narx: " + jami + " so‘m";
+  } else {
+   alert("Masofani hisoblab bo‘lmadi");
+  }
+ });
+}
+
+function buyurtmaBer(){
+ buyurtmalar.push({
+  xizmat:service.options[service.selectedIndex].text,
+  from:from.value,
+  to:to.value,
+  izoh:note.value
+ });
+ alert("Buyurtma qabul qilindi. Eng yaqin mashina yuborilmoqda.");
+}
+
+function bekorQilish(){
+ alert("Buyurtma bekor qilindi.");
+}
+
+function chatYubor(){
+ chatBox.innerHTML += "<p>"+chatText.value+"</p>";
+ chatText.value="";
+}
+
+function shikoyatYubor(){
+ shikoyatlar.push({
+  turi:complaintType.value,
+  matn:complaintText.value
+ });
+ alert("Shikoyat qabul qilindi.");
+ complaintText.value="";
+}
+
+function aloqaMarkazi(){
+ window.location.href="tel:+998882626699";
+}
+
+function buyurtmalarniKor(){
+ adminBox.innerHTML = buyurtmalar.map(b =>
+  `<p>${b.xizmat}<br>${b.from} → ${b.to}<br><small>${b.izoh}</small></p><hr>`
+ ).join("");
+}
+
+function shikoyatlarniKor(){
+ adminBox.innerHTML = shikoyatlar.map(s =>
+  `<p>${s.turi}<br>${s.matn}</p><hr>`
+ ).join("");
+}
+</script>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&callback=initMap" async defer></script>
+
+</body>
+  </html>
